@@ -1,11 +1,6 @@
 // Word enrichment.
-//
-// fetchDictionary() uses the Free Dictionary API — no key, no Claude, runs in the
-// browser, and is the source of the real audio recordings.
-//
-// enrichAI() is OPTIONAL. It only runs if you set VITE_USE_AI=true and deploy the
-// serverless function in /api/enrich.js (which keeps your Anthropic key server-side).
-// With AI off, the app is fully self-sufficient on the dictionary API alone.
+// fetchDictionary(): Free Dictionary API — no key, no Claude, source of audio.
+// enrichAI(): optional, only when VITE_USE_AI=true + /api/enrich.js deployed.
 
 const USE_AI = import.meta.env.VITE_USE_AI === "true";
 
@@ -29,6 +24,7 @@ export async function fetchDictionary(term) {
     synonyms: [...new Set(syn)].slice(0, 4),
     antonyms: [...new Set(ant)].slice(0, 3),
     examples: defs.map((d) => d.example).filter(Boolean).slice(0, 2),
+    parts: [],
     audio,
   };
 }
@@ -40,15 +36,11 @@ async function enrichAI(term) {
     body: JSON.stringify({ term }),
   });
   if (!res.ok) throw new Error("ai failed");
-  return res.json(); // { pos, ipa, meaning, synonyms, antonyms, examples }
+  return res.json(); // { pos, ipa, meaning, synonyms, antonyms, examples, parts }
 }
 
-// Combine both sources: AI text preferred when available, dictionary fills gaps + audio.
 export async function enrich(term) {
-  const [ai, dict] = await Promise.all([
-    enrichAI(term).catch(() => null),
-    fetchDictionary(term).catch(() => null),
-  ]);
+  const [ai, dict] = await Promise.all([enrichAI(term).catch(() => null), fetchDictionary(term).catch(() => null)]);
   if (!ai && !dict) throw new Error("nothing found");
   const a = ai || {}, d = dict || {};
   return {
@@ -58,6 +50,7 @@ export async function enrich(term) {
     synonyms: a.synonyms?.length ? a.synonyms : (d.synonyms || []),
     antonyms: a.antonyms?.length ? a.antonyms : (d.antonyms || []),
     examples: a.examples?.length ? a.examples : (d.examples || []),
+    parts: a.parts?.length ? a.parts : [],
     audio: d.audio || "",
   };
 }

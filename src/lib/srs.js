@@ -45,7 +45,7 @@ export function scheduleNext(word, grade) {
 
 export const blankWord = () => ({
   id: uid(), term: "", pos: "", ipa: "", meaning: "",
-  synonyms: [], antonyms: [], examples: [], audio: "",
+  synonyms: [], antonyms: [], examples: [], parts: [], audio: "",
   reps: 0, interval: 0, ease: 2.5, due: todayStart(),
   createdAt: Date.now(), lastReviewed: null,
 });

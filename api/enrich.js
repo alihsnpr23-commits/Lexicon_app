@@ -1,13 +1,10 @@
-// OPTIONAL richer auto-fill. Deploy on Vercel (file lives at /api/enrich).
-// Set an ANTHROPIC_API_KEY environment variable in your Vercel project, and set
-// VITE_USE_AI=true. If you skip all of this, the app still works fully on the free
-// dictionary API — this function is only for higher-quality, IELTS-tuned entries.
+// Optional richer auto-fill (Vercel serverless, lives at /api/enrich).
+// Needs ANTHROPIC_API_KEY env var + VITE_USE_AI=true. Otherwise unused.
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return res.status(500).json({ error: "No ANTHROPIC_API_KEY set" });
-
   const term = (req.body && req.body.term ? String(req.body.term) : "").trim();
   if (!term) return res.status(400).json({ error: "Missing term" });
 
@@ -20,21 +17,15 @@ export default async function handler(req, res) {
     `- "synonyms": array of 3-4 short synonyms.\n` +
     `- "antonyms": array of 2-3 antonyms (empty array if none).\n` +
     `- "examples": array of exactly 2 example sentences; make the second suitable for academic IELTS writing.\n` +
+    `- "parts": array breaking the word into meaningful morphemes, each {"seg": string, "gloss": short meaning}. ` +
+    `Order them prefix(es), root, suffix(es). Use an empty array if the word has no separable parts.\n` +
     `Use British spelling. Respond with ONLY the raw JSON object — no markdown, no commentary.`;
 
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 1000,
-        messages: [{ role: "user", content: prompt }],
-      }),
+      headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 1000, messages: [{ role: "user", content: prompt }] }),
     });
     if (!r.ok) return res.status(502).json({ error: "Anthropic error " + r.status });
     const data = await r.json();
